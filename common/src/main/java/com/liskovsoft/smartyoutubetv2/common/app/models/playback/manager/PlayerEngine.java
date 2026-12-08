@@ -40,6 +40,7 @@ public interface PlayerEngine extends PlayerConstants {
     float getSpeed();
     void setPitch(float pitch);
     float getPitch();
+    void refreshSkipSilence();
     void setVolume(float volume);
     float getVolume();
     void setResizeMode(int mode);

@@ -167,6 +167,10 @@ android {
             applicationId "org.smarttube.stable"
             targetSdkVersion project.properties.compileSdkVersion
         }
+        stsilence {
+            applicationId "org.smarttube.silenceskip"
+            targetSdkVersion project.properties.compileSdkVersion
+        }
         stfdroid {
             applicationId "app.smarttube.fdroid"
             minSdkVersion 21

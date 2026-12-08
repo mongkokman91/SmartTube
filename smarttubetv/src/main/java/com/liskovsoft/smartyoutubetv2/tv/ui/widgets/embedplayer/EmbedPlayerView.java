@@ -442,6 +442,13 @@ public class EmbedPlayerView extends PlayerView implements PlaybackView {
     }
 
     @Override
+    public void refreshSkipSilence() {
+        if (mExoPlayerController != null) {
+            mExoPlayerController.refreshSkipSilence();
+        }
+    }
+
+    @Override
     public void setVolume(float volume) {
         if (!mIsMute && mExoPlayerController != null) {
             mExoPlayerController.setVolume(volume);

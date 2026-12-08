@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fork_update_instructions">This build is updated through its GitHub build workflow.</string>
+</resources>

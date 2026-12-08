@@ -809,6 +809,19 @@ public class AppDialogUtil {
         return OptionCategory.from(PLAYER_REMEMBER_SPEED_ID, OptionCategory.TYPE_RADIO_LIST, title, options);
     }
 
+    public static OptionCategory createSkipSilenceCategory(Context context, Runnable onChanged) {
+        PlayerTweaksData settings = PlayerTweaksData.instance(context);
+        return OptionCategory.singleSwitch(UiOptionItem.from(
+                context.getString(R.string.player_skip_silence),
+                option -> {
+                    settings.setSkipSilenceEnabled(option.isSelected());
+                    if (onChanged != null) {
+                        onChanged.run();
+                    }
+                },
+                settings.isSkipSilenceEnabled()));
+    }
+
     public static OptionCategory createSpeedMiscCategory(Context context) {
         PlayerTweaksData playerTweaksData = PlayerTweaksData.instance(context);
         List<OptionItem> options = new ArrayList<>();

@@ -152,6 +152,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
         mOnSourceChanged = true;
         mEventListener.onSourceChanged(getVideo());
         mPlayer.prepare(mediaSource);
+        restoreSkipSilence();
     }
 
     public long getPositionMs() {
@@ -240,6 +241,7 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     public void setPlayer(SimpleExoPlayer player) {
         mPlayer = player;
         player.addListener(this);
+        restoreSkipSilence();
     }
 
     //@Override
@@ -425,11 +427,9 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
 
     public void setSpeed(float speed) {
         if (mPlayer != null && speed > 0) {
-            if (PlayerTweaksData.instance(mContext).isAudioTimeStretchingEnabled()) {
-                mPlayer.setPlaybackParameters(new PlaybackParameters(speed, mPlayer.getPlaybackParameters().pitch));
-            } else {
-                mPlayer.setPlaybackParameters(new PlaybackParameters(speed, speed));
-            }
+            float pitch = PlayerTweaksData.instance(mContext).isAudioTimeStretchingEnabled()
+                    ? mPlayer.getPlaybackParameters().pitch : speed;
+            applyPlaybackParameters(speed, pitch);
 
             mTrackFormatter.setSpeed(speed);
             setQualityInfo(mTrackFormatter.getQualityLabel());
@@ -447,8 +447,30 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
 
     public void setPitch(float pitch) {
         if (mPlayer != null && pitch > 0) {
-            mPlayer.setPlaybackParameters(new PlaybackParameters(mPlayer.getPlaybackParameters().speed, pitch));
+            applyPlaybackParameters(mPlayer.getPlaybackParameters().speed, pitch);
         }
+    }
+
+    public void refreshSkipSilence() {
+        if (mPlayer != null) {
+            PlaybackParameters current = mPlayer.getPlaybackParameters();
+            applyPlaybackParameters(current.speed, current.pitch);
+        }
+    }
+
+    private void restoreSkipSilence() {
+        if (mPlayer.getPlaybackParameters().skipSilence != shouldSkipSilence()) {
+            refreshSkipSilence();
+        }
+    }
+
+    private boolean shouldSkipSilence() {
+        PlayerTweaksData settings = PlayerTweaksData.instance(mContext);
+        return settings.isSkipSilenceEnabled() && !settings.isTunneledPlaybackEnabled();
+    }
+
+    private void applyPlaybackParameters(float speed, float pitch) {
+        mPlayer.setPlaybackParameters(new PlaybackParameters(speed, pitch, shouldSkipSilence()));
     }
 
     public void setVolume(float volume) {

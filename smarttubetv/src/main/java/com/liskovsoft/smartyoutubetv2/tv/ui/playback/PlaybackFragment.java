@@ -1111,6 +1111,11 @@ public class PlaybackFragment extends SeekModePlaybackFragment implements Playba
     }
 
     @Override
+    public void refreshSkipSilence() {
+        mExoPlayerController.refreshSkipSilence();
+    }
+
+    @Override
     public float getVolume() {
         return mExoPlayerController.getVolume();
     }

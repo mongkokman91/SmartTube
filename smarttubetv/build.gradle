@@ -169,6 +169,7 @@ android {
         }
         stsilence {
             applicationId "org.smarttube.silenceskip"
+            matchingFallbacks = ["ststable"]
             targetSdkVersion project.properties.compileSdkVersion
         }
         stfdroid {

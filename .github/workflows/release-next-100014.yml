@@ -1,0 +1,67 @@
+name: Publish verified SmartTube Next 100014
+on:
+  push:
+    branches: ['dot/silence-next-bootstrap']
+    paths: ['.github/workflows/release-next-100014.yml']
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.repository == 'mongkokman91/SmartTube'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Retrieve the pinned unsigned build
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3
+        with:
+          name: unsigned-for-ci-signing
+          path: unsigned
+          run-id: 48248927294
+          github-token: ${{ github.token }}
+      - name: Sign and compare to the approved APK
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.SILENCE_NEXT_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.SILENCE_NEXT_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          shopt -s nullglob
+          input=(unsigned/*.apk)
+          [[ ${#input[@]} -eq 1 ]]
+          printf '635a2ce6b385af74e79955dc7f6fee0acb7ad8ffa020107aa81f014925c148cb  %s\n' "${input[0]}" | sha256sum -c
+          tool="$ANDROID_HOME/build-tools/35.0.0"
+          [[ -x "$tool/apksigner" ]] || sdkmanager "build-tools;35.0.0"
+          key=$(mktemp "$RUNNER_TEMP/smarttube-next.XXXXXXXX.p12")
+          trap 'rm -f -- "$key"' EXIT
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+          unset KEYSTORE_B64
+          "$tool/zipalign" -P 16 -f 4 "${input[0]}" "$RUNNER_TEMP/aligned.apk"
+          apk=SmartTube-Silence-Skip-Next-universal.apk
+          "$tool/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias silence-skip --ks-pass env:KEYSTORE_PASS --v4-signing-enabled false --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          unset KEYSTORE_PASS
+          certificate=$("$tool/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [[ "$certificate" == 63798692d25cc9af7793a41a8aefd8901c735374eb5b886ff13c4fcb7b1d88e9 ]]
+          printf 'e8432a9624f53187e2c0f574a78e308df93227e6a70a64fd48f8bde25e85ce8b  %s\n' "$apk" | sha256sum -c
+      - name: Publish only the verified binary
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=silence-next-v100014
+          apk=SmartTube-Silence-Skip-Next-universal.apk
+          gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --draft --target 3fae198356f2a844bef7da8d3e6d714c0a73db6d --title 'SmartTube Tempo 32.93 (100014)' --notes 'Renames SmartTube Silence Skip Next to SmartTube Tempo on the launcher and home screen. Updates in place, preserving existing settings and playback features.'
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name == "silence-next-v100014" and .draft == true) | .id')
+          [[ "$release_id" =~ ^[0-9]+$ ]]
+          expected='sha256:e8432a9624f53187e2c0f574a78e308df93227e6a70a64fd48f8bde25e85ce8b'
+          for _ in {1..8}; do
+            digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --jq '.[] | select(.name == "SmartTube-Silence-Skip-Next-universal.apk") | .digest')
+            [[ "$digest" == "$expected" ]] && break
+            sleep 3
+          done
+          [[ "$digest" == "$expected" ]]
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

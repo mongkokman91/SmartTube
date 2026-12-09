@@ -31,7 +31,7 @@ The Android APK does not install on Vega OS.
    **SmartTube-Silence-Skip** from a successful run; do not install the
    intermediate unsigned artifact. The download includes an APK checksum.
 
-The workflow runs again when the fork is updated. Its weekly upstream check
+The workflow runs again when the fork is updated. Its daily upstream check
 detects changes and previews merge conflicts without running upstream build code
 or touching the signing key. Review and merge upstream updates before making
 signed APKs available. If the GitHub fork disables scheduled Actions, enable
@@ -52,3 +52,21 @@ For the first device check, compare toggle off/on with a clip containing true
 silence, confirm normal speech stays in sync, change playback speed, and restart
 the app to confirm the preference survives. The build job does not replace that
 device test. Audio passthrough or tunneling can bypass PCM processing.
+
+## In-app updates
+
+The first APK had version code 2483. For in-place updates, recover the original
+signing key before enabling release publication. Its certificate SHA-256 is
+`A142DBAF7BD5F2654C0F96373AE6715E86BF9EBF04E67EAB3DF0587886FA7EBD`.
+A newly generated key is not a replacement for that installation.
+
+The daily upstream check previews the latest stable tag. Review and merge it
+before Actions builds the resulting push. The update channel is published only
+by selecting **Publish the reviewed, signed build to the in-app update channel**
+when manually dispatching the workflow; the default remains artifact only.
+The update channel requires the original signer and an increasing version code.
+
+Install the first build containing the updater manually over the existing app
+using the original signer. The app will then check for stable fork releases
+and use Android's installer only after you choose to install an update. Stable
+and beta SmartTube keep their existing updater.

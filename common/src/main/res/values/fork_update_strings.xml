@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fork_update_instructions">This build is updated through its GitHub build workflow.</string>
+    <string translatable="false" name="fork_update_instructions">This build is updated through its GitHub build workflow.</string>
+    <string translatable="false" name="fork_update_check_failed">Could not check the Silence Skip update channel.</string>
+    <string translatable="false" name="fork_update_verified_channel">This is a Silence Skip update. Your stable and beta copies will not be changed.</string>
+    <string translatable="false" name="fork_update_recheck">Check for updates again before installing.</string>
+    <string translatable="false" name="fork_update_install_failed">Could not verify or open the Silence Skip update.</string>
 </resources>

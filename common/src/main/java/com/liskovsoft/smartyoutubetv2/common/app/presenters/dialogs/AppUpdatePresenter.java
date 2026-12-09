@@ -24,12 +24,15 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
     private static AppUpdatePresenter sInstance;
     private final AppUpdateChecker mUpdateChecker;
     private final AppDialogPresenter mSettingsPresenter;
+    private final ForkUpdateChannel mForkUpdateChannel;
     private final String[] mUpdateManifestUrls;
     private boolean mIsForceCheck;
 
     public AppUpdatePresenter(Context context) {
         super(context);
         mUpdateChecker = new AppUpdateChecker(context, this);
+        mForkUpdateChannel = ForkReleasePolicy.PACKAGE.equals(context.getPackageName())
+                ? new ForkUpdateChannel(context, this) : null;
         mSettingsPresenter = AppDialogPresenter.instance(context);
         mUpdateManifestUrls = context.getResources().getStringArray(R.array.update_urls);
     }
@@ -49,6 +52,18 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
     }
 
     public void start(boolean forceCheck) {
+        if (mForkUpdateChannel != null) {
+            if (!forceCheck && !mUpdateChecker.isUpdateCheckEnabled()) {
+                return;
+            }
+            if (mForkUpdateChannel.check(forceCheck)) {
+                mIsForceCheck = forceCheck;
+                if (forceCheck) {
+                    LoadingManager.showLoading(getContext(), true);
+                }
+            }
+            return;
+        }
         if (mUpdateManifestUrls.length == 0) {
             if (forceCheck) {
                 MessageHelpers.showMessage(getContext(), R.string.fork_update_instructions);
@@ -103,7 +118,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
         mSettingsPresenter.appendSingleButton(
                 UiOptionItem.from(getContext().getString(R.string.install_update), optionItem -> {
                     GeneralData.instance(getContext()).setChangelog(changelog);
-                    mUpdateChecker.installUpdate();
+                    installUpdate(versionName);
                 }, false));
         mSettingsPresenter.appendStringsCategory(getContext().getString(R.string.update_changelog), createChangelogOptions(changelog));
         //mSettingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.show_again), optionItem -> {
@@ -124,7 +139,7 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
             @Override
             public void onAction() {
                 GeneralData.instance(getContext()).setChangelog(changelog);
-                mUpdateChecker.installUpdate();
+                installUpdate(versionName);
             }
 
             @Override
@@ -139,6 +154,14 @@ public class AppUpdatePresenter extends BasePresenter<Void> implements AppUpdate
                 return getContext().getString(R.string.install_update);
             }
         });
+    }
+
+    private void installUpdate(String versionName) {
+        if (mForkUpdateChannel != null) {
+            mForkUpdateChannel.install(getContext(), versionName);
+        } else {
+            mUpdateChecker.installUpdate();
+        }
     }
 
     private List<OptionItem> createChangelogOptions(List<String> changelog) {

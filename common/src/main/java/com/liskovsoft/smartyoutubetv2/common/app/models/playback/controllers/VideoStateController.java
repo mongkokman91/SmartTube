@@ -14,6 +14,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.FormatItem;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.ScreensaverManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.NextPlaybackDefaults;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.internal.MediaServiceData;
@@ -33,6 +34,7 @@ public class VideoStateController extends BasePlayerController {
     private static final int HISTORY_UPDATE_INTERVAL_MINUTES = 3; // Sync history every x minutes
     private boolean mIsPlayEnabled;
     private boolean mIsPlayBlocked;
+    private boolean mRestoringSpeed;
     private int mTickleCount;
     private boolean mIncognito;
     private final Runnable mUpdateHistory = this::saveState;
@@ -299,7 +301,7 @@ public class VideoStateController extends BasePlayerController {
 
     @Override
     public void onSpeedChanged(float speed) {
-        if (getVideo() == null) {
+        if (getVideo() == null || mRestoringSpeed) {
             return;
         }
 
@@ -351,6 +353,9 @@ public class VideoStateController extends BasePlayerController {
 
         // suppose live stream if buffering near the end
         // boolean isStream = Math.abs(player.getDuration() - player.getCurrentPosition()) < 10_000;
+        if (NextPlaybackDefaults.appliesTo(getContext().getPackageName())) {
+            settingsPresenter.appendCategory(AppDialogUtil.createPodcastSpeedCategory(getContext(), getPlayer()));
+        }
         settingsPresenter.appendCategory(AppDialogUtil.createSpeedListCategory(getContext(), getPlayer()));
         settingsPresenter.appendCategory(AppDialogUtil.createSkipSilenceCategory(getContext(), () -> {
             if (getPlayer() != null) {
@@ -633,7 +638,14 @@ public class VideoStateController extends BasePlayerController {
 
         // Speed
         if (liveEnd || isMusicVideo()) {
-            getPlayer().setSpeed(1.0f);
+            // The temporary 1× playback rate is not a user choice; keep the channel preset.
+            mRestoringSpeed = NextPlaybackDefaults.appliesTo(getContext().getPackageName())
+                    && getPlayerData().isSpeedPerChannelEnabled();
+            try {
+                getPlayer().setSpeed(1.0f);
+            } finally {
+                mRestoringSpeed = false;
+            }
         } else {
             State state = getStateService().getByVideoId(item.videoId);
             float speed = getPlayerData().getSpeed(item.channelId);

@@ -82,6 +82,7 @@ public class AppDialogUtil {
     private static final int IGNORE_DURATION_ID = 148;
     private static final int SLEEP_TIMER_ID = 149;
     private static final int PLAYER_SKIP_SILENCE_ID = 150;
+    private static final int PODCAST_SPEED_PRESETS_ID = 151;
     private static final int SUBTITLE_STYLES_ID = 45;
     private static final int SUBTITLE_SIZE_ID = 46;
     private static final int SUBTITLE_POSITION_ID = 47;
@@ -760,14 +761,25 @@ public class AppDialogUtil {
     }
 
     public static OptionCategory createSpeedListCategory(Context context, PlayerManager playbackController) {
+        PlayerTweaksData data = PlayerTweaksData.instance(context);
+        float[] speeds = data.isLongSpeedListEnabled() ? Utils.SPEED_LIST_LONG :
+                data.isExtraLongSpeedListEnabled() ? Utils.SPEED_LIST_EXTRA_LONG : Utils.SPEED_LIST_SHORT;
+        return createSpeedOptions(context, playbackController, speeds, context.getString(R.string.video_speed),
+                PLAYER_SPEED_LIST_ID);
+    }
+
+    public static OptionCategory createPodcastSpeedCategory(Context context, PlayerManager playbackController) {
+        return createSpeedOptions(context, playbackController, new float[] {1.0f, 1.25f, 1.50f, 1.75f, 2.0f},
+                context.getString(R.string.podcast_speed_presets), PODCAST_SPEED_PRESETS_ID);
+    }
+
+    private static OptionCategory createSpeedOptions(Context context, PlayerManager playbackController, float[] speeds,
+                                                     String title, int id) {
         PlayerData playerData = PlayerData.instance(context);
         List<OptionItem> items = new ArrayList<>();
-
-        PlayerTweaksData data = PlayerTweaksData.instance(context);
-        for (float speed : data.isLongSpeedListEnabled() ? Utils.SPEED_LIST_LONG :
-                data.isExtraLongSpeedListEnabled() ? Utils.SPEED_LIST_EXTRA_LONG : Utils.SPEED_LIST_SHORT) {
+        for (float speed : speeds) {
             items.add(UiOptionItem.from(
-                    String.valueOf(speed),
+                    speed + "×",
                     optionItem -> {
                         if (playbackController != null) {
                             //playerData.setSpeed(playbackController.getVideo().channelId, speed);
@@ -779,7 +791,7 @@ public class AppDialogUtil {
                     (playbackController != null ? playbackController.getSpeed() : playerData.getSpeed()) == speed));
         }
 
-        return OptionCategory.from(PLAYER_SPEED_LIST_ID, OptionCategory.TYPE_RADIO_LIST, context.getString(R.string.video_speed), items);
+        return OptionCategory.from(id, OptionCategory.TYPE_RADIO_LIST, title, items);
     }
 
     public static OptionCategory createRememberSpeedCategory(Context context) {
@@ -792,7 +804,8 @@ public class AppDialogUtil {
                     playerData.setSpeedPerVideoEnabled(false);
                     playerData.setSpeedPerChannelEnabled(false);
                 },
-                !playerData.isAllSpeedEnabled() && !playerData.isSpeedPerVideoEnabled()));
+                !playerData.isAllSpeedEnabled() && !playerData.isSpeedPerVideoEnabled()
+                        && !playerData.isSpeedPerChannelEnabled()));
 
         options.add(UiOptionItem.from(context.getString(R.string.player_remember_speed_all),
                 optionItem -> playerData.setAllSpeedEnabled(true),
@@ -803,7 +816,7 @@ public class AppDialogUtil {
                 playerData.isSpeedPerVideoEnabled()));
 
         options.add(UiOptionItem.from(context.getString(R.string.player_speed_per_channel),
-                option -> playerData.setSpeedPerChannelEnabled(option.isSelected()),
+                option -> playerData.setSpeedPerChannelEnabled(true),
                 playerData.isSpeedPerChannelEnabled()));
 
         String title = context.getString(R.string.player_remember_speed);

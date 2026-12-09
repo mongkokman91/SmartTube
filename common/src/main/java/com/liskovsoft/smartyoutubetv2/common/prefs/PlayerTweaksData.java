@@ -801,11 +801,12 @@ public class PlayerTweaksData implements ProfileChangeListener {
         //mIsSabrLiveEnabled = Helpers.parseBoolean(split, 61, false);
         mIsLiveEdgeEnabled = Helpers.parseBoolean(split, 62, false);
         mIsQuickSkipChaptersEnabled = Helpers.parseBoolean(split, 63, false);
-        // Keep the original switch at slot 64: old installs migrate to Regular, and downgrades
-        // still read either enabled mode as on. Slot 65 records the new Aggressive setting.
-        mSkipSilenceMode = !Helpers.parseBoolean(split, 64, false)
+        // Explicit old settings are retained. Only an unset preference gets the Next default.
+        String appId = mPrefs.getContext().getPackageName();
+        String savedSilence = Helpers.parseStr(split, 64);
+        mSkipSilenceMode = !NextPlaybackDefaults.silenceEnabled(appId, savedSilence)
                 ? PlaybackParameters.SKIP_SILENCE_OFF
-                : Helpers.parseBoolean(split, 65, false)
+                : NextPlaybackDefaults.aggressiveSilence(appId, savedSilence, Helpers.parseBoolean(split, 65, false))
                         ? PlaybackParameters.SKIP_SILENCE_AGGRESSIVE
                         : PlaybackParameters.SKIP_SILENCE_REGULAR;
 

@@ -22,6 +22,7 @@ import com.liskovsoft.smartyoutubetv2.common.exoplayer.selector.track.VideoTrack
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.selector.RestoreTrackSelector;
 import com.liskovsoft.smartyoutubetv2.common.exoplayer.versions.selector.RestoreTrackSelector.TrackSelectorCallback;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.NextPlaybackDefaults;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 
@@ -595,11 +596,18 @@ public class TrackSelectorManager implements TrackSelectorCallback {
      * Trying to filter languages preferred by the user
      */
     private MediaTrack[][] filterByLanguage(MediaTrack[][] trackGroupList, MediaTrack originTrack) {
-        if (!(originTrack instanceof AudioTrack) || trackGroupList.length <= 2) { // non-translated list has max 2 groups
+        if (!(originTrack instanceof AudioTrack)) {
             return trackGroupList;
         }
 
         String audioLanguage = fixLangCode(PlayerData.instance(mContext).getAudioLanguage());
+        boolean preferMandarin = originTrack.isSaved && "zh".equals(audioLanguage)
+                && NextPlaybackDefaults.appliesTo(mContext.getPackageName());
+        // A dub and an original may be the only two groups. Keep upstream's shortcut
+        // for other preferences, but inspect both groups when preferring Mandarin.
+        if (trackGroupList.length <= 2 && !preferMandarin) {
+            return trackGroupList;
+        }
 
         String resultLanguage = null;
         String originLanguage = null;
@@ -665,7 +673,13 @@ public class TrackSelectorManager implements TrackSelectorCallback {
                          continue;
                     }
 
-                    if (resultLanguage != null && Helpers.startsWith(mediaTrack.format.language, resultLanguage)) { // en-us
+                    if (preferMandarin && hasPlaybackGlitch(mediaTrack)) {
+                        continue;
+                    }
+                    boolean preferred = preferMandarin
+                            ? NextPlaybackDefaults.isMandarinTrack(mediaTrack.format.language)
+                            : resultLanguage != null && Helpers.startsWith(mediaTrack.format.language, resultLanguage);
+                    if (preferred) {
                         if (resultGroup == null) {
                             resultGroup = new ArrayList<>();
                         }

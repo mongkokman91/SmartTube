@@ -32,7 +32,7 @@ jobs:
           java-version: '17'
           cache: gradle
       - name: Test silence skipping with known PCM samples
-        run: ./gradlew --no-daemon :common:testStbetaDebugUnitTest --tests '*.SilenceSkippingTest' --tests '*.ForkReleasePolicyTest'
+        run: ./gradlew --no-daemon :common:testStbetaDebugUnitTest --tests '*.SilenceSkippingTest' --tests '*.ForkReleasePolicyTest' --tests '*.NextPlaybackDefaultsTest'
       - name: Lint, test and build the separate app
         run: |
           version=$((100000 + GITHUB_RUN_NUMBER))

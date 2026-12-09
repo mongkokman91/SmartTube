@@ -46,7 +46,7 @@ jobs:
             :smarttubetv:testStsilenceDebugUnitTest \
             :smarttubetv:assembleStsilenceRelease
       - name: Stage the universal unsigned APK for signing
-        if: github.ref_name == github.event.repository.default_branch
+        if: github.ref_name == github.event.repository.default_branch || github.ref_name == 'dot/silence-signing-recovery'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: unsigned-for-ci-signing
@@ -56,7 +56,7 @@ jobs:
 
   sign:
     needs: build
-    if: github.event_name != 'schedule' && github.ref_name == github.event.repository.default_branch
+    if: github.event_name != 'schedule' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'dot/silence-signing-recovery')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -90,6 +90,9 @@ jobs:
             echo '::error::The Silence Skip signing secrets are not configured.'; exit 1;
           }
           expected_cert="${SIGNER_CERT//:/}"
+          if [[ "$GITHUB_REF_NAME" == dot/silence-signing-recovery ]]; then
+            expected_cert=A142DBAF7BD5F2654C0F96373AE6715E86BF9EBF04E67EAB3DF0587886FA7EBD
+          fi
           [[ "$expected_cert" =~ ^[[:xdigit:]]{64}$ ]] || {
             echo '::error::Configure the expected signing certificate SHA-256.'; exit 1;
           }

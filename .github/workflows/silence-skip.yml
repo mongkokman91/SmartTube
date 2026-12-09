@@ -51,7 +51,7 @@ jobs:
 
   sign:
     needs: build
-    if: github.ref_name == 'dot/silence-next-bootstrap' && vars.SILENCE_NEXT_SIGNER_SHA256 != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'dot/silence-next-bootstrap' && vars.SILENCE_NEXT_SIGNER_SHA256 != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

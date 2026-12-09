@@ -459,18 +459,19 @@ public class ExoPlayerController implements Player.EventListener, LiveStateProvi
     }
 
     private void restoreSkipSilence() {
-        if (mPlayer.getPlaybackParameters().skipSilence != shouldSkipSilence()) {
+        if (mPlayer.getPlaybackParameters().skipSilenceMode != getSkipSilenceMode()) {
             refreshSkipSilence();
         }
     }
 
-    private boolean shouldSkipSilence() {
+    private int getSkipSilenceMode() {
         PlayerTweaksData settings = PlayerTweaksData.instance(mContext);
-        return settings.isSkipSilenceEnabled() && !settings.isTunneledPlaybackEnabled();
+        return settings.isTunneledPlaybackEnabled()
+                ? PlaybackParameters.SKIP_SILENCE_OFF : settings.getSkipSilenceMode();
     }
 
     private void applyPlaybackParameters(float speed, float pitch) {
-        mPlayer.setPlaybackParameters(new PlaybackParameters(speed, pitch, shouldSkipSilence()));
+        mPlayer.setPlaybackParameters(new PlaybackParameters(speed, pitch, getSkipSilenceMode()));
     }
 
     public void setVolume(float volume) {

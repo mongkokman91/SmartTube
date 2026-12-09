@@ -17,6 +17,7 @@ package com.google.android.exoplayer2.audio;
 
 import androidx.annotation.IntDef;
 import com.google.android.exoplayer2.C;
+import com.google.android.exoplayer2.PlaybackParameters;
 import com.google.android.exoplayer2.util.Util;
 import java.lang.annotation.Documented;
 import java.lang.annotation.Retention;
@@ -52,6 +53,12 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
    */
   private static final byte SILENCE_THRESHOLD_LEVEL_MSB = (SILENCE_THRESHOLD_LEVEL + 128) >> 8;
 
+  private static final long AGGRESSIVE_MINIMUM_SILENCE_DURATION_US = 65_000;
+  private static final long AGGRESSIVE_PADDING_SILENCE_US = 8_000;
+  // Shorten the time requirement, not by treating louder sound as silence. Using all 16 bits and
+  // a lower threshold (about -48 dBFS) protects quiet speech and breaths better than the legacy test.
+  private static final int AGGRESSIVE_SILENCE_THRESHOLD = 128;
+
   /** Trimming states. */
   @Documented
   @Retention(RetentionPolicy.SOURCE)
@@ -70,7 +77,7 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
 
   private int bytesPerFrame;
 
-  private boolean enabled;
+  private int mode = PlaybackParameters.SKIP_SILENCE_OFF;
 
   /**
    * Buffers audio data that may be classified as silence while in {@link #STATE_MAYBE_SILENT}. If
@@ -104,7 +111,12 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
    * @param enabled Whether to skip silence in the input.
    */
   public void setEnabled(boolean enabled) {
-    this.enabled = enabled;
+    setMode(enabled ? PlaybackParameters.SKIP_SILENCE_REGULAR : PlaybackParameters.SKIP_SILENCE_OFF);
+  }
+
+  /** Selects a policy and flushes data from the previous policy. */
+  public void setMode(int mode) {
+    this.mode = mode;
     flush();
   }
 
@@ -130,7 +142,7 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
 
   @Override
   public boolean isActive() {
-    return super.isActive() && enabled;
+    return super.isActive() && mode != PlaybackParameters.SKIP_SILENCE_OFF;
   }
 
   @Override
@@ -166,11 +178,15 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
   @Override
   protected void onFlush() {
     if (isActive()) {
-      int maybeSilenceBufferSize = durationUsToFrames(MINIMUM_SILENCE_DURATION_US) * bytesPerFrame;
+      boolean aggressive = mode == PlaybackParameters.SKIP_SILENCE_AGGRESSIVE;
+      long minimumSilenceUs =
+          aggressive ? AGGRESSIVE_MINIMUM_SILENCE_DURATION_US : MINIMUM_SILENCE_DURATION_US;
+      int maybeSilenceBufferSize = durationUsToFrames(minimumSilenceUs) * bytesPerFrame;
       if (maybeSilenceBuffer.length != maybeSilenceBufferSize) {
         maybeSilenceBuffer = new byte[maybeSilenceBufferSize];
       }
-      paddingSize = durationUsToFrames(PADDING_SILENCE_US) * bytesPerFrame;
+      long paddingUs = aggressive ? AGGRESSIVE_PADDING_SILENCE_US : PADDING_SILENCE_US;
+      paddingSize = durationUsToFrames(paddingUs) * bytesPerFrame;
       if (paddingBuffer.length != paddingSize) {
         paddingBuffer = new byte[paddingSize];
       }
@@ -183,7 +199,7 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
 
   @Override
   protected void onReset() {
-    enabled = false;
+    mode = PlaybackParameters.SKIP_SILENCE_OFF;
     paddingSize = 0;
     maybeSilenceBuffer = Util.EMPTY_BYTE_ARRAY;
     paddingBuffer = Util.EMPTY_BYTE_ARRAY;
@@ -327,7 +343,7 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
   private int findNoisePosition(ByteBuffer buffer) {
     // The input is in ByteOrder.nativeOrder(), which is little endian on Android.
     for (int i = buffer.position() + 1; i < buffer.limit(); i += 2) {
-      if (Math.abs(buffer.get(i)) > SILENCE_THRESHOLD_LEVEL_MSB) {
+      if (isNoisySample(buffer, i)) {
         // Round to the start of the frame.
         return bytesPerFrame * (i / bytesPerFrame);
       }
@@ -342,11 +358,21 @@ public final class SilenceSkippingAudioProcessor extends BaseAudioProcessor {
   private int findNoiseLimit(ByteBuffer buffer) {
     // The input is in ByteOrder.nativeOrder(), which is little endian on Android.
     for (int i = buffer.limit() - 1; i >= buffer.position(); i -= 2) {
-      if (Math.abs(buffer.get(i)) > SILENCE_THRESHOLD_LEVEL_MSB) {
+      if (isNoisySample(buffer, i)) {
         // Return the start of the next frame.
         return bytesPerFrame * (i / bytesPerFrame) + bytesPerFrame;
       }
     }
     return buffer.position();
+  }
+
+  private boolean isNoisySample(ByteBuffer buffer, int highByteIndex) {
+    byte highByte = buffer.get(highByteIndex);
+    if (mode == PlaybackParameters.SKIP_SILENCE_AGGRESSIVE) {
+      // Input is little-endian PCM; read bytes explicitly regardless of ByteBuffer.order().
+      int sample = (highByte << 8) | (buffer.get(highByteIndex - 1) & 0xFF);
+      return Math.abs(sample) > AGGRESSIVE_SILENCE_THRESHOLD;
+    }
+    return Math.abs(highByte) > SILENCE_THRESHOLD_LEVEL_MSB;
   }
 }

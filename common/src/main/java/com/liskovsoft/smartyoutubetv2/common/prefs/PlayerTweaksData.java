@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build.VERSION;
 
+import com.google.android.exoplayer2.PlaybackParameters;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs.ProfileChangeListener;
@@ -80,7 +81,7 @@ public class PlayerTweaksData implements ProfileChangeListener {
     private float mPixelRatio;
     private boolean mIsQualityInfoBitrateEnabled;
     private boolean mIsAudioTimeStretchingEnabled;
-    private boolean mIsSkipSilenceEnabled;
+    private int mSkipSilenceMode;
     private boolean mIsSpeedButtonOldBehaviorEnabled;
     private boolean mIsButtonLongClickEnabled;
     private boolean mIsLongSpeedListEnabled;
@@ -389,12 +390,12 @@ public class PlayerTweaksData implements ProfileChangeListener {
         persistData();
     }
 
-    public boolean isSkipSilenceEnabled() {
-        return mIsSkipSilenceEnabled;
+    public int getSkipSilenceMode() {
+        return mSkipSilenceMode;
     }
 
-    public void setSkipSilenceEnabled(boolean enabled) {
-        mIsSkipSilenceEnabled = enabled;
+    public void setSkipSilenceMode(int mode) {
+        mSkipSilenceMode = mode;
         persistNow();
     }
 
@@ -800,7 +801,13 @@ public class PlayerTweaksData implements ProfileChangeListener {
         //mIsSabrLiveEnabled = Helpers.parseBoolean(split, 61, false);
         mIsLiveEdgeEnabled = Helpers.parseBoolean(split, 62, false);
         mIsQuickSkipChaptersEnabled = Helpers.parseBoolean(split, 63, false);
-        mIsSkipSilenceEnabled = Helpers.parseBoolean(split, 64, false);
+        // Keep the original switch at slot 64: old installs migrate to Regular, and downgrades
+        // still read either enabled mode as on. Slot 65 records the new Aggressive setting.
+        mSkipSilenceMode = !Helpers.parseBoolean(split, 64, false)
+                ? PlaybackParameters.SKIP_SILENCE_OFF
+                : Helpers.parseBoolean(split, 65, false)
+                        ? PlaybackParameters.SKIP_SILENCE_AGGRESSIVE
+                        : PlaybackParameters.SKIP_SILENCE_REGULAR;
 
         updateDefaultValues();
     }
@@ -829,7 +836,9 @@ public class PlayerTweaksData implements ProfileChangeListener {
                 mIsOculusQuestFixEnabled, null, mIsExtraLongSpeedListEnabled, mIsQuickSkipVideosEnabled, mIsNetworkErrorFixingDisabled, mIsCommentsPlacedLeft,
                 null, mIsAudioFocusEnabled, mIsDontResizeVideoToFitDialogEnabled, mIsSuggestionsHorizontallyScrolled,
                 mIsQuickSkipShortsAltEnabled, mIsQuickSkipVideosAltEnabled, mIsAudioTimeStretchingEnabled, mIsQueueRespectsPlaybackMode, null,
-                mIsLiveEdgeEnabled, mIsQuickSkipChaptersEnabled, mIsSkipSilenceEnabled
+                mIsLiveEdgeEnabled, mIsQuickSkipChaptersEnabled,
+                mSkipSilenceMode != PlaybackParameters.SKIP_SILENCE_OFF,
+                mSkipSilenceMode == PlaybackParameters.SKIP_SILENCE_AGGRESSIVE
                 ));
     }
 

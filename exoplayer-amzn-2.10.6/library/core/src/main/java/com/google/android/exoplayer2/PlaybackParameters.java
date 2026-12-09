@@ -29,6 +29,10 @@ public final class PlaybackParameters {
    */
   public static final PlaybackParameters DEFAULT = new PlaybackParameters(/* speed= */ 1f);
 
+  public static final int SKIP_SILENCE_OFF = 0;
+  public static final int SKIP_SILENCE_REGULAR = 1;
+  public static final int SKIP_SILENCE_AGGRESSIVE = 2;
+
   /** The factor by which playback will be sped up. */
   public final float speed;
 
@@ -37,6 +41,9 @@ public final class PlaybackParameters {
 
   /** Whether to skip silence in the input. */
   public final boolean skipSilence;
+
+  /** The silence-skipping policy for decoded PCM audio. */
+  public final int skipSilenceMode;
 
   private final int scaledUsPerMs;
 
@@ -68,11 +75,21 @@ public final class PlaybackParameters {
    * @param skipSilence Whether to skip silences in the audio stream.
    */
   public PlaybackParameters(float speed, float pitch, boolean skipSilence) {
+    this(speed, pitch, skipSilence ? SKIP_SILENCE_REGULAR : SKIP_SILENCE_OFF);
+  }
+
+  /** Creates new playback parameters with an explicit silence-skipping mode. */
+  public PlaybackParameters(float speed, float pitch, int skipSilenceMode) {
     Assertions.checkArgument(speed > 0);
     Assertions.checkArgument(pitch > 0);
     this.speed = speed;
     this.pitch = pitch;
-    this.skipSilence = skipSilence;
+    Assertions.checkArgument(
+        skipSilenceMode == SKIP_SILENCE_OFF
+            || skipSilenceMode == SKIP_SILENCE_REGULAR
+            || skipSilenceMode == SKIP_SILENCE_AGGRESSIVE);
+    this.skipSilenceMode = skipSilenceMode;
+    this.skipSilence = skipSilenceMode != SKIP_SILENCE_OFF;
     scaledUsPerMs = Math.round(speed * 1000f);
   }
 
@@ -98,7 +115,7 @@ public final class PlaybackParameters {
     PlaybackParameters other = (PlaybackParameters) obj;
     return this.speed == other.speed
         && this.pitch == other.pitch
-        && this.skipSilence == other.skipSilence;
+        && this.skipSilenceMode == other.skipSilenceMode;
   }
 
   @Override
@@ -106,7 +123,7 @@ public final class PlaybackParameters {
     int result = 17;
     result = 31 * result + Float.floatToRawIntBits(speed);
     result = 31 * result + Float.floatToRawIntBits(pitch);
-    result = 31 * result + (skipSilence ? 1 : 0);
+    result = 31 * result + skipSilenceMode;
     return result;
   }
 

@@ -10,6 +10,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 
+import com.google.android.exoplayer2.PlaybackParameters;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import com.liskovsoft.mediaserviceinterfaces.data.ItemGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
@@ -80,6 +81,7 @@ public class AppDialogUtil {
     private static final int PLAYER_ENGINE_ID = 147;
     private static final int IGNORE_DURATION_ID = 148;
     private static final int SLEEP_TIMER_ID = 149;
+    private static final int PLAYER_SKIP_SILENCE_ID = 150;
     private static final int SUBTITLE_STYLES_ID = 45;
     private static final int SUBTITLE_SIZE_ID = 46;
     private static final int SUBTITLE_POSITION_ID = 47;
@@ -811,15 +813,22 @@ public class AppDialogUtil {
 
     public static OptionCategory createSkipSilenceCategory(Context context, Runnable onChanged) {
         PlayerTweaksData settings = PlayerTweaksData.instance(context);
-        return OptionCategory.singleSwitch(UiOptionItem.from(
-                context.getString(R.string.player_skip_silence),
-                option -> {
-                    settings.setSkipSilenceEnabled(option.isSelected());
+        List<OptionItem> options = new ArrayList<>();
+        for (int[] choice : new int[][] {
+                {R.string.player_skip_silence_off, PlaybackParameters.SKIP_SILENCE_OFF},
+                {R.string.player_skip_silence_regular, PlaybackParameters.SKIP_SILENCE_REGULAR},
+                {R.string.player_skip_silence_aggressive, PlaybackParameters.SKIP_SILENCE_AGGRESSIVE}}) {
+            options.add(UiOptionItem.from(context.getString(choice[0]), option -> {
+                if (option.isSelected()) {
+                    settings.setSkipSilenceMode(choice[1]);
                     if (onChanged != null) {
                         onChanged.run();
                     }
-                },
-                settings.isSkipSilenceEnabled()));
+                }
+            }, settings.getSkipSilenceMode() == choice[1]));
+        }
+        return OptionCategory.from(PLAYER_SKIP_SILENCE_ID, OptionCategory.TYPE_RADIO_LIST,
+                context.getString(R.string.player_skip_silence), options);
     }
 
     public static OptionCategory createSpeedMiscCategory(Context context) {

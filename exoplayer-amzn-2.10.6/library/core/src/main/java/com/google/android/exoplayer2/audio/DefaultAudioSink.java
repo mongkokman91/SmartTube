@@ -146,11 +146,11 @@ public final class DefaultAudioSink implements AudioSink {
 
     @Override
     public PlaybackParameters applyPlaybackParameters(PlaybackParameters playbackParameters) {
-      silenceSkippingAudioProcessor.setEnabled(playbackParameters.skipSilence);
+      silenceSkippingAudioProcessor.setMode(playbackParameters.skipSilenceMode);
       return new PlaybackParameters(
           sonicAudioProcessor.setSpeed(playbackParameters.speed),
           sonicAudioProcessor.setPitch(playbackParameters.pitch),
-          playbackParameters.skipSilence);
+          playbackParameters.skipSilenceMode);
     }
 
     @Override

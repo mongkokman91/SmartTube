@@ -4,11 +4,6 @@ on:
   push:
     branches: ['**']
   workflow_dispatch:
-    inputs:
-      publish_reviewed_release:
-        description: "Publish the reviewed, signed build to the in-app update channel"
-        type: boolean
-        default: false
   schedule:
     - cron: '23 9 * * *'
 
@@ -46,7 +41,7 @@ jobs:
             :smarttubetv:testStsilenceDebugUnitTest \
             :smarttubetv:assembleStsilenceRelease
       - name: Stage the universal unsigned APK for signing
-        if: github.ref_name == github.event.repository.default_branch
+        if: github.ref_name == 'dot/silence-next-bootstrap'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: unsigned-for-ci-signing
@@ -56,7 +51,7 @@ jobs:
 
   sign:
     needs: build
-    if: github.event_name != 'schedule' && github.ref_name == github.event.repository.default_branch
+    if: github.ref_name == 'dot/silence-next-bootstrap' && vars.SILENCE_NEXT_SIGNER_SHA256 != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -81,9 +76,9 @@ jobs:
       - name: Verify package isolation, sign, and verify certificate
         shell: bash
         env:
-          KEYSTORE_B64: ${{ secrets.SILENCE_SKIP_KEYSTORE_B64 }}
-          KEYSTORE_PASS: ${{ secrets.SILENCE_SKIP_KEYSTORE_PASSWORD }}
-          SIGNER_CERT: ${{ vars.SILENCE_SKIP_SIGNER_SHA256 }}
+          KEYSTORE_B64: ${{ secrets.SILENCE_NEXT_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.SILENCE_NEXT_KEYSTORE_PASSWORD }}
+          SIGNER_CERT: ${{ vars.SILENCE_NEXT_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]] || {
@@ -103,7 +98,7 @@ jobs:
           [[ "$version" =~ ^[1-9][0-9]{0,9}$ && "$version" -gt 2483 && "$version" -le 2100000000 ]] || {
             echo '::error::APK versionCode must be newer than the delivered APK.'; exit 1;
           }
-          [[ "$id" == org.smarttube.silenceskip ]] || {
+          [[ "$id" == org.smarttube.silenceskip.next ]] || {
             echo '::error::APK does not have the isolated Silence Skip application ID.'; exit 1;
           }
           umask 077
@@ -112,7 +107,7 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
           unset KEYSTORE_B64
           mkdir signed
-          apk=signed/SmartTube-Silence-Skip-universal.apk
+          apk=signed/SmartTube-Silence-Skip-Next-universal.apk
           "$tool/zipalign" -P 16 -f 4 "${input[0]}" "$RUNNER_TEMP/silence-aligned.apk"
           "$tool/apksigner" sign --ks "$key" --ks-type PKCS12 \
             --ks-key-alias silence-skip --ks-pass env:KEYSTORE_PASS \
@@ -125,7 +120,7 @@ jobs:
             echo '::error::Signing certificate does not match the pinned certificate.'; exit 1;
           }
           printf '%s\n' "$version" > signed/version-code
-          (cd signed && sha256sum SmartTube-Silence-Skip-universal.apk > SHA256SUMS)
+          (cd signed && sha256sum SmartTube-Silence-Skip-Next-universal.apk > SHA256SUMS)
           printf 'Tested APK: `%s`\n\nSigning certificate: `%s`\n' "$id" "$actual_cert" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload signed APK and checksum
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -134,51 +129,6 @@ jobs:
           path: signed/
           if-no-files-found: error
           retention-days: 30
-
-  publish:
-    # Nothing reaches TVs unless the owner explicitly publishes a reviewed build.
-    if: >-
-      github.repository == 'mongkokman91/SmartTube' &&
-      github.event_name == 'workflow_dispatch' &&
-      inputs.publish_reviewed_release &&
-      github.ref_name == github.event.repository.default_branch
-    needs: sign
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Download this run's verified APK
-        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
-        with:
-          name: SmartTube-Silence-Skip
-          path: signed
-      - name: Publish the signed fork update
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SIGNER_CERT: ${{ vars.SILENCE_SKIP_SIGNER_SHA256 }}
-        run: |
-          set -euo pipefail
-          baseline=A142DBAF7BD5F2654C0F96373AE6715E86BF9EBF04E67EAB3DF0587886FA7EBD
-          configured="${SIGNER_CERT//:/}"
-          [[ "${configured^^}" == "$baseline" ]] || {
-            echo '::error::Public update requires the exact signer of the APK already delivered.'; exit 1;
-          }
-          (cd signed && sha256sum --check --strict SHA256SUMS)
-          version=$(cat signed/version-code)
-          [[ "$version" =~ ^[1-9][0-9]{0,9}$ && "$version" -gt 2483 && "$version" -le 2100000000 ]]
-          tag="silence-v$version"
-          if latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>&1); then
-            [[ "$latest" =~ ^silence-v([1-9][0-9]{0,9})$ && "$version" -gt "${BASH_REMATCH[1]}" ]] || {
-              echo '::error::The new versionCode must be higher than the current fork release.'; exit 1;
-            }
-          elif [[ "$latest" != *'(HTTP 404)'* ]]; then
-            echo '::error::Could not confirm what version is published.'; exit 1
-          fi
-          gh release create "$tag" signed/SmartTube-Silence-Skip-universal.apk signed/SHA256SUMS             --target "$GITHUB_SHA" --draft --title "SmartTube Silence Skip $version"             --notes "Signed SmartTube Silence Skip build for Android-based Fire TV."
-          gh release edit "$tag" --draft=false --latest
 
   check-upstream:
     if: github.event_name == 'schedule'

@@ -5,7 +5,7 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class ForkReleasePolicyTest {
-    private static final String TAG = "silence-v100001";
+    private static final String TAG = "silence-next-v100001";
     private static final String URL = "https://github.com/mongkokman91/SmartTube/releases/download/"
             + TAG + "/" + ForkReleasePolicy.ASSET;
     private static final String DIGEST = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
@@ -13,8 +13,8 @@ public class ForkReleasePolicyTest {
     @Test public void onlyBoundedForkVersionTags() {
         assertEquals(100001L, ForkReleasePolicy.version(TAG));
         assertEquals(-1L, ForkReleasePolicy.version("32.80s"));
-        assertEquals(-1L, ForkReleasePolicy.version("silence-v0100"));
-        assertEquals(-1L, ForkReleasePolicy.version("silence-v2100000001"));
+        assertEquals(-1L, ForkReleasePolicy.version("silence-next-v0100"));
+        assertEquals(-1L, ForkReleasePolicy.version("silence-next-v2100000001"));
     }
 
     @Test public void exactAssetLocationDigestAndSize() {

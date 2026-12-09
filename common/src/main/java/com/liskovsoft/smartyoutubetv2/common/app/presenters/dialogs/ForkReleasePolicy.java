@@ -3,11 +3,11 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs;
 import java.net.URI;
 
 final class ForkReleasePolicy {
-    static final String PACKAGE = "org.smarttube.silenceskip";
-    static final String ASSET = "SmartTube-Silence-Skip-universal.apk";
+    static final String PACKAGE = "org.smarttube.silenceskip.next";
+    static final String ASSET = "SmartTube-Silence-Skip-Next-universal.apk";
     @SuppressWarnings("java:S1075")
     static final String ENDPOINT = "https://api.github.com/repos/mongkokman91/SmartTube/releases/latest";
-    private static final String TAG_PREFIX = "silence-v";
+    private static final String TAG_PREFIX = "silence-next-v";
     private static final String DOWNLOAD = "https://github.com/mongkokman91/SmartTube/releases/download/";
     static final long MAX_APK_BYTES = 128L * 1024 * 1024;
 
@@ -15,7 +15,7 @@ final class ForkReleasePolicy {
     }
 
     static long version(String tag) {
-        if (tag == null || !tag.matches("silence-v[1-9][0-9]{0,9}")) {
+        if (tag == null || !tag.matches("silence-next-v[1-9][0-9]{0,9}")) {
             return -1;
         }
         long version = Long.parseLong(tag.substring(TAG_PREFIX.length()));

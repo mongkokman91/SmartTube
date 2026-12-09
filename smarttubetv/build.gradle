@@ -168,7 +168,7 @@ android {
             targetSdkVersion project.properties.compileSdkVersion
         }
         stsilence {
-            applicationId "org.smarttube.silenceskip"
+            applicationId "org.smarttube.silenceskip.next"
             // The first test APK used 2483. CI supplies a larger, monotonically increasing code.
             versionCode = (project.findProperty("silenceVersionCode") ?: "2484").toString().toInteger()
             matchingFallbacks = ["ststable"]
